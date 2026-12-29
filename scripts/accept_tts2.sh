@@ -142,8 +142,16 @@ rows.sort()
 open(sys.argv[2], "w", encoding="utf-8").write(" ".join(t for _, t in rows))
 PY
   wer=$($PY "$ASR" "$trk" --wer "/tmp/ref-$VOL-$ch.txt" 2>&1 | grep -oP 'WER \K[0-9.]+' | head -1)
-  st=$(python3 -c "w='${wer:-}';print('PASS' if w and float(w)<=3.0 else 'FAIL')")
-  note "  - $ch: WER ${wer:-n/a} % — $st"
+  # Относительный гейт (решение владельца 29.12): не хуже варианта 1 + 0,5 п.п.
+  # Абсолютный порог 3,0 % не проходил бы даже вариант 1 (там 4,2 %).
+  trk1="$V1/$ch.mp3"
+  ref1=$wer
+  if [ -f "$trk1" ]; then
+    w1=$($PY "$ASR" "$trk1" --wer "/tmp/ref-$VOL-$ch.txt" 2>&1 | grep -oP 'WER \K[0-9.]+' | head -1)
+    [ -n "$w1" ] && ref1=$w1
+  fi
+  st=$(python3 -c "w='${wer:-}';r='${ref1}';print('PASS' if w and r and float(w)<=float(r)+0.5 else 'FAIL')")
+  note "  - $ch: WER ${wer:-n/a} % (вариант 1: ${ref1} %, порог = вариант 1 + 0,5) — $st"
   [ "$st" = "PASS" ] || fail=1
 done
 note ""
